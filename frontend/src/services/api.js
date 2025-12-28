@@ -7,7 +7,7 @@ const API = axios.create({
   },
 });
 
-// Attach JWT token automatically if present
+// Attach JWT token automatically
 API.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
   if (token) {
@@ -16,18 +16,18 @@ API.interceptors.request.use((config) => {
   return config;
 });
 
-// ---- AUTH ----
+// AUTH
 export const loginUser = (data) => API.post("/login", data);
-export const signupUser = (data) => API.post("/signup", data);
+export const signupUser = (data) => API.post("/auth/signup", data);
 
-// ---- TASKS ----
+// TASKS
 export const getTasks = () => API.get("/tasks");
 export const createTask = (data) => API.post("/tasks", data);
 
-// ---- SCHEDULE ----
-export const getSchedule = () => API.get("/schedule");
-
-// ---- STATS ----
+// STATS
 export const getStats = () => API.get("/stats");
+
+// SCHEDULE
+export const getSchedule = () => API.get("/schedule");
 
 export default API;

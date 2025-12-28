@@ -8,17 +8,13 @@ ALERT_OFFSETS = [
 ]
 
 def schedule_task_notifications(db, task):
+    # 🔑 If no deadline, no notifications
+    if task.deadline is None:
+        return
+
     for offset in ALERT_OFFSETS:
         notify_time = task.deadline - offset
-
-        if notify_time <= task.created_at:
-            continue  # skip past times
-
-        notification = Notification(
-            user_id=task.user_id,
-            task_id=task.id,
-            message=f"Task '{task.title}' due in {offset}",
-            scheduled_for=notify_time,
-        )
-        db.add(notification)
+        if notify_time <= datetime.utcnow():
+            continue
+        ...
 

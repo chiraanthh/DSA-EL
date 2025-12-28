@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import enum
 
 from sqlalchemy import (
@@ -8,13 +8,16 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
-    Index,
     Float,
     Enum,
 )
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
+
+
+def utcnow():
+    return datetime.now(timezone.utc)
 
 
 # =========================
@@ -28,7 +31,11 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
 
-    tasks = relationship("Task", back_populates="user")
+    tasks = relationship(
+        "Task",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
 
 
 # =========================
@@ -41,7 +48,7 @@ class RefreshToken(Base):
     id = Column(Integer, primary_key=True)
     token = Column(String, unique=True, nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    expires_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
     revoked = Column(Boolean, default=False)
 
     user = relationship("User")
@@ -54,26 +61,23 @@ class RefreshToken(Base):
 class Task(Base):
     __tablename__ = "tasks"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
 
     title = Column(String, nullable=False)
     description = Column(String)
-    deadline = Column(DateTime, nullable=False)
+    deadline = Column(DateTime(timezone=True))
+
     is_completed = Column(Boolean, default=False)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(
-        DateTime,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
-    )
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     user = relationship("User", back_populates="tasks")
-
-    __table_args__ = (
-        Index("idx_tasks_user_id", "user_id"),
-        Index("idx_tasks_user_deadline", "user_id", "deadline"),
+    history = relationship(
+        "TaskHistory",
+        back_populates="task",
+        cascade="all, delete-orphan",
     )
 
 
@@ -84,16 +88,22 @@ class Task(Base):
 class TaskHistory(Base):
     __tablename__ = "task_history"
 
-    id = Column(Integer, primary_key=True)
-    task_id = Column(Integer, ForeignKey("tasks.id"), nullable=False)
+    id = Column(Integer, primary_key=True, index=True)
+    task_id = Column(
+        Integer,
+        ForeignKey("tasks.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-
     action = Column(String, nullable=False)
-    timestamp = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+    task = relationship("Task", back_populates="history")
+    user = relationship("User")
 
 
 # =========================
-# USER DAILY STATS
+# USER STATS
 # =========================
 
 class UserStats(Base):
@@ -136,15 +146,11 @@ class Notification(Base):
 
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    task_id = Column(Integer, ForeignKey("tasks.id"), nullable=False)
+    task_id = Column(Integer, ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False)
 
     message = Column(String, nullable=False)
-    level = Column(
-        Enum(NotificationLevel),
-        default=NotificationLevel.info,
-        nullable=False,
-    )
+    level = Column(Enum(NotificationLevel), default=NotificationLevel.info)
 
-    scheduled_for = Column(DateTime, nullable=False)
+    scheduled_for = Column(DateTime(timezone=True), nullable=False)
     sent = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
